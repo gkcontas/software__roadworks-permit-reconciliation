@@ -1,8 +1,19 @@
-<!--
-Agent-facing task prompt. The agent works in the container and must reach the
-end-state this describes (e.g. build/compile something, configure a service,
-fix a failing program, transform a dataset). State the task goal and the target
-end-state (required output files/paths/values). Do NOT describe the step-by-step
-solution or name anything under tests/. Delete this whole comment — lint fails
-if it remains, since the agent sees this file verbatim.
--->
+Write "/app/reconcile.py". It takes a data folder, UTC cutoff and output filename. Read monthly "permits_YYYY_MM.jsonl" and "section58_YYYY_MM.jsonl" files. Create missing folders. Deliver "/app/output/reconciliation.csv" for noon UTC on 24 January 2025 using "/app/environment/data". Follow "handover.csv" for columns. Use UTF-8, UTC milliseconds ending in Z and semicolon-separated lists.
+
+Alphabetize permits with notices published through cutoff. Count distinct "event_reference:event_type" citations per "object_reference". Read notices in publication order, alphabetically last citation winning ties. Use the latest notice for descriptions, "area_name" for missing town. Codes 20/2500/2600 mean Transport for London/Lincolnshire County Council/Norfolk County Council respectively.
+
+Cite the latest formal decision as "granted" including alterations, "refused", "cancelled" or "revoked". Otherwise cite the latest request as "submitted", else "no_event". Fill "proposed_start" and "proposed_end" exclusively from the latest approval, even after cancellation. Without approval leave both empty. Before, during and after approved dates use "granted_not_yet_valid", "authorized", "granted_expired". For the same periods against requested dates use "pending_future", "pending", "pending_expired" for pending submissions. Otherwise repeat the decision. Include endpoints. Missing bounds are open.
+
+Work moves through "not_started", "in_progress", "completed". Cite the latest applicable work notice. Starts and finishes apply once their actual time arrives, or upon publication if undated. Reversals immediately restore the preceding stage. Keep the latest reported start and finish already reached from any notice, even after reversal.
+
+Mark "yes" for matching authority and USRN when a restriction's latest notice is "SECTION_58_IN_FORCE" and covers cutoff, otherwise "no". List only matching references alphabetically, aligning details.
+
+Pair unfinished grants whose latest approvals have different work references, matching authority and USRN and complete dates overlapping from cutoff onward. Count peers on every row, zero if none. Prefer earliest overlap, latest end, then alphabetical peer. Give overlap and approvals, own first.
+
+Allow at most one call per work across streets. Yesterday, 24 hours earlier using notices then known, maximize calls then overlap duration summed across bookings. Today maximize calls, resilience, yesterday's exact pairs retained, then duration. Final ties favor the alphabetically smallest sorted pair list, smaller permit first.
+
+For resilience forbid each booked pair separately. Rebook maximizing calls, unchanged pairs, then duration. Maximize the sequence of those first two counts, comparing worst recoveries first, continuing through ties. Name the worst lost pair on every row, alphabetically first if tied. Give current and recovery partners and approvals. List own-loss changes as alphabetical "first/second" pairs.
+
+For each booked permit omit every copy of its booked approval for that permit alone and rebook both days. Report revised partners, current approvals and changed calls. Then challenge each permit/citation combination newly used in the revised current bookings. Rebook both days for each challenge alone and together. Joint-only losses survive both singles then disappear together. Joint-only gains appear exclusively together. Choose most joint-only losses, fewest joint calls, most joint-only gains, then alphabetical second permit. Give the second permit and citation, the first permit's joint partner and both approvals, and both joint-only lists. Leave inapplicable cells empty.
+
+Alphabetize alerts. Use "WORK_ON_INVALID_PERMIT" for started/completed work on refused/cancelled permits, "WORK_WITHOUT_GRANTED_PERMIT" for ongoing ungranted work, "START_REPORTED_BUT_NOT_IN_PROGRESS" for known starts while "not_started".

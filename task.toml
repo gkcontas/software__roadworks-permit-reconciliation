@@ -1,59 +1,54 @@
 schema_version = "1.1"
-artifacts = []
+artifacts = [
+    '/app/reconcile.py',
+    '/app/output/reconciliation.csv',
+]
 
 [task]
 name = "terminal/software__roadworks-permit-reconciliation"
-description = ""
+description = "Reconstruct a Street Manager handover and choose a work-constrained roster that can recover from individual missed calls. Provide notice evidence, a replacement call sheet, and a records-dispute audit that follows a disputed approval to the replacement evidence and identifies changes caused only by a joint challenge."
 keywords = []
 [[task.authors]]
-name = ""
-email = ""
+name = "Gustavo Kalemkarian"
+email = "guka3276@expert.micro1.ai"
 
 [metadata]
 source = "m1-rl-envs"
 environment_id = "terminal"
-task_id = ""
-# Task domain: Software, Operations, Security, ML, Science,
-# Hardware, or Media. Pick by the field the work is IN, not by
-# what you do in the terminal — debugging is a tag, not a domain.
-# Case-sensitive, and it must match the <domain>__ segment of [task].name above
-# (lowercased, e.g. Hardware -> hardware).
-category = ""
-# Choose the subdomain in Realm. RV uses a release-time snapshot and warns
-# when a label is missing; Realm validates on upload. e.g. Software: Algorithms,
-# Systems, Backend & Distributed Systems, Databases, Data Engineering, ...
-subcategory = ""
-# Why a capable model fails this task, and what the intended failure mode is.
-# The Runs tab measures difficulty; this is where you explain it.
+task_id = "13181"
+category = "Software"
+subcategory = "Data Engineering"
 difficulty_explanation = """
+Cada agenda candidata contém várias chamadas cuja perda pode exigir mudar outras duplas. Ao escolher a agenda é preciso comparar o pior resultado de recuperação e, nos empates, os seguintes. A capacidade pertence à obra em todas as ruas, e a retenção de ontem se refere ao par de permissões. A perda mais crítica do plantão pode ocorrer em outra rua que a permissão da linha. O exercício de disputa de registros remove independentemente cada citação de aprovação reservada e recalcula ambos os plantões com as regras existentes, comparando as diferenças de pares entre a agenda original e a revisada.
 """
-# How the reference solution actually performs the task.
 solution_explanation = """
+A solução reconstitui os avisos nos dois cortes. A agenda de ontem usa quantidade e duração. Para a de hoje compara as agendas máximas por obra, avaliando a recuperação quando cada dupla fica indisponível. Ordena as avaliações da pior para a melhor antes de considerar retenção de ontem, duração e desempate por referência. Registra a recuperação geral e as chamadas a retirar e acrescentar para cada perda individual. Para cada permissão reservada, remove sua própria citação de aprovação e recalcula ambos os plantões reutilizando instantâneos em cache, comparando os pares originais com os revisados e anotando as diferenças. A partir das novas aprovações usadas seleciona a segunda contestação pelos efeitos exclusivos da retirada conjunta, reconstituindo os dois cortes em cada hipótese.
 """
-# How the verifier decides success independently of the supplied fixture.
 verification_explanation = """
+O verificador usa SQLite para reconstruir decisões e intervalos e uma busca independente sobre combinações de chamadas para calcular as respostas. Confere as 53 colunas do CSV entregue e das novas consultas. Os testes incluem ordens explícitas de remarcação, perda de duplas exatas, mudanças em cadeia, empates, grupos independentes, limites de tempo e auditoria de disputa de registros com resultados literais independentes para mesma dupla com evidência alterada, remarcação real, retirada antes de ontem mudando a linha de base, eventos duplicados e futuros, capacidade de obra entre ruas e linhas não reservadas com auditoria em branco. Casos entre ruas distinguem cada prioridade da segunda contestação e o uso de uma aprovação anterior da mesma permissão.
 """
-author_name = ""
-author_email = ""
+author_name = "Gustavo Kalemkarian"
+author_email = "guka3276@expert.micro1.ai"
 tags = []
-expert_time_estimate_hours = 0.0
+expert_time_estimate_hours = 8.0
 
 [verifier]
 timeout_sec = 3600.0
 environment_mode = "separate"
+user = "root"
 
-# Multi-hour budgets are expected for contract-and-rulebook tasks that drive a
-# live service; raise this to what the task actually needs (up to 18000).
 [agent]
-timeout_sec = 900.0
+timeout_sec = 1800.0
+user = "analyst"
 
 [environment]
 build_timeout_sec = 600.0
 cpus = 2
 memory_mb = 4096
-storage_mb = 10240
+storage_mb = 5120
 gpus = 0
-network_mode = "public"
+network_mode = "allowlist"
+allowed_hosts = []
 mcp_servers = []
 
 [verifier.env]

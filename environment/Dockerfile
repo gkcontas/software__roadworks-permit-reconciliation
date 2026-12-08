@@ -18,3 +18,11 @@ RUN apt-get update \
 
 RUN mkdir -p /app /logs/verifier
 # === END realm base ===
+
+# Create unprivileged user for agent isolation in separate mode.
+RUN useradd --create-home --shell /bin/bash analyst \
+ && mkdir -p /app/output \
+ && chown analyst:analyst /app /app/output
+
+# Environment data only (real DfT Street Manager JSONL files + provenance)
+COPY data/ /app/environment/data/

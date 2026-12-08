@@ -1,0 +1,133 @@
+{
+  "source": "UK Department for Transport Street Manager Open Data",
+  "license": "Open Government Licence v3.0",
+  "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+  "target_authorities": {
+    "20": "Transport for London",
+    "2500": "Lincolnshire",
+    "2600": "Norfolk"
+  },
+  "data_sets": {
+    "section58_2024_12": {
+      "url": "https://opendata.manage-roadworks.service.gov.uk/section_58/2024/12.zip",
+      "range": null,
+      "total_entries": 1964,
+      "kept_entries": 44,
+      "size_bytes": 1382907,
+      "sha256": "ff8d56bcd6f572235cffd92b04ca539d3f12cc20af06b828630a63bd6dea36a0",
+      "authority_counts": {
+        "20": 6,
+        "2500": 33,
+        "2600": 5
+      },
+      "event_type_counts": {
+        "SECTION_58_CLOSED": 7,
+        "SECTION_58_CREATED": 30,
+        "SECTION_58_IN_FORCE": 2,
+        "SECTION_58_CANCELLED": 5
+      }
+    },
+    "section58_2025_01": {
+      "url": "https://opendata.manage-roadworks.service.gov.uk/section_58/2025/01.zip",
+      "range": null,
+      "total_entries": 3326,
+      "kept_entries": 106,
+      "size_bytes": 2289664,
+      "sha256": "45c3ba24ddc58b76faea8d72afccc6a6cde81738f95cbc3c7ef711ff690755da",
+      "authority_counts": {
+        "20": 14,
+        "2500": 83,
+        "2600": 9
+      },
+      "event_type_counts": {
+        "SECTION_58_CLOSED": 8,
+        "SECTION_58_IN_FORCE": 52,
+        "SECTION_58_CREATED": 43,
+        "SECTION_58_CANCELLED": 3
+      }
+    },
+    "permits_2024_12": {
+      "url": "https://opendata.manage-roadworks.service.gov.uk/permit/2024/12.zip",
+      "range": [
+        0,
+        8388607
+      ],
+      "total_entries": 10076,
+      "kept_entries": 2501,
+      "size_bytes": 8388608,
+      "sha256": "a51df75eb464bc8badf7b692b8b461e67498ed06f70276d5d27f63599233f640",
+      "authority_counts": {
+        "2600": 1878,
+        "2500": 579,
+        "20": 44
+      },
+      "event_type_counts": {
+        "PERMIT_GRANTED": 504,
+        "PERMIT_SUBMITTED": 634,
+        "WORK_STOP": 488,
+        "WORK_START": 425,
+        "PERMIT_ALTERATION_GRANTED": 193,
+        "PERMIT_REFUSED": 87,
+        "PERMIT_CANCELLED": 157,
+        "WORK_START_REVERTED": 3,
+        "WORK_STOP_REVERTED": 8,
+        "PERMIT_REVOKED": 2
+      },
+      "global_event_type_counts": {
+        "PERMIT_GRANTED": 1984,
+        "PERMIT_SUBMITTED": 2453,
+        "WORK_STOP": 1854,
+        "PERMIT_CANCELLED": 703,
+        "PERMIT_REFUSED": 397,
+        "PERMIT_ALTERATION_GRANTED": 1034,
+        "WORK_START": 1606,
+        "WORK_START_REVERTED": 10,
+        "PERMIT_REVOKED": 7,
+        "WORK_STOP_REVERTED": 23,
+        "CURRENT_TRAFFIC_MANAGEMENT_UPDATED": 5
+      }
+    },
+    "permits_2025_01": {
+      "url": "https://opendata.manage-roadworks.service.gov.uk/permit/2025/01.zip",
+      "range": [
+        0,
+        25165823
+      ],
+      "total_entries": 30606,
+      "kept_entries": 8013,
+      "size_bytes": 25165824,
+      "sha256": "648fced525936f83458278e5d13f2d0f93f0de5cee7546b24097d793dbc4ce64",
+      "authority_counts": {
+        "2600": 3678,
+        "20": 112,
+        "2500": 4223
+      },
+      "event_type_counts": {
+        "PERMIT_CANCELLED": 364,
+        "WORK_START": 1523,
+        "WORK_STOP": 1475,
+        "PERMIT_ALTERATION_GRANTED": 634,
+        "PERMIT_GRANTED": 1742,
+        "PERMIT_SUBMITTED": 2054,
+        "PERMIT_REFUSED": 182,
+        "PERMIT_REVOKED": 7,
+        "CURRENT_TRAFFIC_MANAGEMENT_UPDATED": 9,
+        "WORK_STOP_REVERTED": 14,
+        "WORK_START_REVERTED": 9
+      },
+      "global_event_type_counts": {
+        "WORK_START": 5411,
+        "WORK_STOP": 5157,
+        "PERMIT_CANCELLED": 1551,
+        "PERMIT_REFUSED": 823,
+        "PERMIT_SUBMITTED": 8009,
+        "PERMIT_ALTERATION_GRANTED": 2917,
+        "PERMIT_GRANTED": 6619,
+        "WORK_STOP_REVERTED": 50,
+        "PERMIT_REVOKED": 20,
+        "WORK_START_REVERTED": 31,
+        "CURRENT_TRAFFIC_MANAGEMENT_UPDATED": 18
+      }
+    }
+  }
+}
