@@ -4,7 +4,7 @@ Sort permit with shortened Notices (A-Z). You must count event_reference:event_t
 
 So, set the latest formal decision as granted (including alterations), likely refused, cancelled, or revoked. Otherwise you can use latest request as submitted, or no_event if empty. Fill proposed_start and proposed_end only from the latest approval, even if cancelled, or leave empty if never approved. Before, during, and after approved dates, use granted_not_yet_valid, authorized, and granted_expired. So, to pending requests across those periods, use pending_future, pending, and pending_expired. Otherwise repeat decision. Include endpoints and missing bounds open.
 
-The work stage is not_started, in_progress, and completed. Cite latest valid work notice. You have start and finish apply when their actual time arrives, or on publication if undated. Immediately reverse restore the previous stage, and keep the latest start and finish times reached from any notice, even after reversals.
+The work stage is not_started, in_progress, and completed. Cite latest valid work notice. You have start and finish apply when their actual time arrives, or on publication if undated. Reverse restore the previous stage, and keep the latest start and finish times reached from any notice, even after reversals.
 
 Set yes when authority and USRN match and a restriction's latest notice is SECTION_58_IN_FORCE covering the cutoff, otherwise no, and list matching references alphabetically with aligned details.
 

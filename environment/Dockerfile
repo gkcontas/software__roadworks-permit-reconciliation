@@ -1,5 +1,4 @@
-# === BEGIN realm base (do not edit) ===
-FROM --platform=linux/amd64 ubuntu:24.04
+FROM FROM --platform=linux/amd64 ubuntu:24.04@sha256:c279a739b31ead4ebc3e9ce04937eb8b612799b52c26133eb3b4a056d08c31a6
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LC_ALL=C.UTF-8 \
@@ -17,12 +16,9 @@ RUN apt-get update \
  && ln -sf /usr/bin/fdfind /usr/local/bin/fd
 
 RUN mkdir -p /app /logs/verifier
-# === END realm base ===
 
-# Create unprivileged user for agent isolation in separate mode.
 RUN useradd --create-home --shell /bin/bash analyst \
  && mkdir -p /app/output \
  && chown analyst:analyst /app /app/output
 
-# Environment data only (real DfT Street Manager JSONL files + provenance)
 COPY data/ /app/environment/data/
