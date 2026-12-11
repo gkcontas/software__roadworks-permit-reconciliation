@@ -1,9 +1,6 @@
 """Verification-only reconstruction from notices with SQLite temporal rankings."""
-import csv
 import json
-from datetime import datetime, timezone, timedelta
-from typing import NamedTuple
-from pathlib import Path
+from datetime import datetime, timezone
 from contextlib import closing
 import sqlite3
 
@@ -14,9 +11,6 @@ CSV_FIELDS = (
     "section58_decisive_events decisive_auth_event decisive_work_event alerts proposed_start "
     "proposed_end actual_start_known actual_end_known events_known coordination_count contact_permit "
     "overlap_from overlap_until own_approval_event contact_approval_event "
-    "previous_partner booked_partner booked_approval_event partner_approval_event "
-    "failed_first failed_second recovery_partner recovery_approval_event recovery_partner_event own_loss_removed own_loss_added "
-    "audit_previous_partner audit_partner audit_approval_event audit_partner_event audit_removed audit_added second_permit second_approval joint_partner joint_approval_event joint_partner_event joint_only_removed joint_only_added"
 ).split()
 
 def instant(value):
@@ -118,194 +112,6 @@ def set_cutoff(db, cut):
     db.execute("CREATE UNIQUE INDEX latest_by_role ON latest(ref,role)")
 
 
-def independent_groups(edges):
-    """Calls on disconnected works cannot consume one another's capacity."""
-    by_work = {}
-    for edge in edges:
-        for work in edge.works:
-            by_work.setdefault(work, []).append(edge)
-    remaining = set(by_work)
-    while remaining:
-        queue = [remaining.pop()]
-        group = set()
-        while queue:
-            for edge in by_work[queue.pop()]:
-                group.add(edge)
-                for neighbour in edge.works:
-                    if neighbour in remaining:
-                        remaining.remove(neighbour)
-                        queue.append(neighbour)
-        yield sorted(group, key=lambda edge: edge.permits)
-
-
-class Call(NamedTuple):
-    permits: tuple
-    works: tuple
-    citations: tuple
-    duration: timedelta
-
-
-def best_calls(group, previous):
-    """Enumerate feasible subsets of calls in alphabetical order."""
-    best_score = (-1, -1, timedelta(0))
-    best = []
-    selected = []
-    busy = set()
-
-    def visit(first, retained, duration):
-        nonlocal best, best_score
-        score = (len(selected), retained, duration)
-        # At a given size, increasing-index combinations arrive lexically.
-        if score > best_score:
-            best_score, best = score, selected.copy()
-        for i in range(first, len(group)):
-            if len(selected) + len(group) - i < best_score[0]:
-                break
-            call = group[i]
-            if busy.isdisjoint(call.works):
-                busy.update(call.works)
-                selected.append(call)
-                visit(i+1, retained + (call.permits in previous), duration + call.duration)
-                selected.pop()
-                busy.difference_update(call.works)
-
-    visit(0, 0, timedelta(0))
-    return best
-
-
-# Cache the small set of approvals eligible at each cutoff. A dispute can change
-# one permit's eligibility, street, work, dates, or evidence, including adding it.
-POOL_QUERY = PAIR_CTES + """
-    SELECT ref, cast(approval_swa AS TEXT), cast(approval_street AS TEXT),
-           work_ref, approval, lo, hi FROM eligible
-"""
-
-
-def prepare_pool(db, cut):
-    set_cutoff(db, cut)
-    db.execute("CREATE TEMP TABLE pool (ref PRIMARY KEY, authority, street, work, citation, lo, hi)")
-    db.execute("INSERT INTO pool " + POOL_QUERY, {"cut": cut})
-    db.execute("CREATE INDEX pool_street ON pool(authority, street)")
-
-
-def appointment_groups(db, cut):
-    query = """
-        SELECT a.ref, b.ref, a.work, b.work, a.citation, b.citation,
-               max(a.lo,b.lo,:cut), min(a.hi,b.hi)
-        FROM pool a JOIN pool b ON a.authority=b.authority AND a.street=b.street
-        WHERE a.ref<b.ref AND a.work<>b.work AND max(a.lo,b.lo,:cut)<=min(a.hi,b.hi)
-    """
-    edges = []
-    for a,b,wa,wb,ca,cb,lo,hi in db.execute(query, {"cut":cut}):
-        duration = datetime.fromisoformat(hi) - datetime.fromisoformat(lo)
-        edges.append(Call((a,b), (wa,wb), (ca,cb), duration))
-    return independent_groups(edges)
-
-
-def maximum_schedules(group):
-    """List all maximum-size work-disjoint subsets, independent of their dates."""
-    largest = 0
-    answers = []
-    def extend(index, busy, chosen):
-        nonlocal largest
-        if len(chosen) + len(group) - index < largest:
-            return
-        if index == len(group):
-            if len(chosen) > largest:
-                largest = len(chosen)
-                answers.clear()
-            if len(chosen) == largest:
-                answers.append(tuple(chosen))
-            return
-        call = group[index]
-        if busy.isdisjoint(call.works):
-            extend(index + 1, busy.union(call.works), chosen + [call])
-        extend(index + 1, busy, chosen)
-    extend(0, set(), [])
-    return answers
-
-
-def resilient_group(group, yesterday):
-    # Each outside group keeps ALL its bookings during a local loss. Comparing
-    # deficits makes ratings comparable across components of different sizes.
-    schedules = maximum_schedules(group)
-    permits = {plan: frozenset(call.permits for call in plan) for plan in schedules}
-    durations = {plan: sum((call.duration for call in plan), timedelta()) for plan in schedules}
-    def names(plan):
-        return tuple(call.permits for call in plan)
-
-    best_key = None
-    best_result = None
-    for primary in schedules:
-        original = permits[primary]
-        size = len(primary)
-        losses = []
-        for call in primary:
-            choices = (other for other in schedules if call.permits not in permits[other])
-            recovery = min(choices, key=lambda other: (-len(original & permits[other]),
-                           -durations[other], names(other)), default=None)
-            if recovery is None:
-                # Losing just this pair attains size-1 with every survivor kept.
-                recovery = tuple(edge for edge in primary if edge != call)
-            kept = sum(edge.permits in original for edge in recovery)
-            losses.append(((len(recovery)-size, kept-size), call.permits, recovery))
-        qualities = sorted(rating for rating, _, _ in losses)
-        key = (tuple((-n,-k) for n,k in qualities), -len(original & yesterday),
-               -durations[primary], names(primary))
-        if best_key is None or key < best_key:
-            best_key = key
-            best_result = primary, losses
-    return best_result
-
-
-def resilient_roster(groups, yesterday):
-    primary = []
-    failures = []
-    changes = {}
-    for group in groups:
-        chosen, losses = resilient_group(group, yesterday)
-        rating, pair, substitute = min(losses, key=lambda loss: loss[:2])
-        originals = {edge.permits for edge in chosen}
-        for _, lost, replacement in losses:
-            new = {edge.permits for edge in replacement}
-            delta = tuple(";".join("/".join(p) for p in sorted(pairs))
-                          for pairs in (originals-new, new-originals))
-            for ref in lost:
-                changes[ref] = delta
-        primary.extend(chosen)
-        failures.append((rating,pair,chosen,substitute))
-    if not failures:
-        return {}, ("",""), {}, {}
-    _, pair, removed, substitute = min(failures, key=lambda entry: entry[:2])
-    recovery = set(primary).difference(removed).union(substitute)
-    return partners_for(primary), pair, partners_for(recovery), changes
-
-
-def partners_for(calls):
-    result = {}
-    for call in calls:
-        a,b = call.permits
-        ca,cb = call.citations
-        result[a] = (b,ca,cb)
-        result[b] = (a,cb,ca)
-    return result
-
-
-def _build_notices(data_dir):
-    notices = []
-    for path in sorted(Path(data_dir).glob("*.jsonl")):
-        with path.open(encoding="utf-8") as f:
-            for line in f:
-                if not line.strip(): continue
-                v = json.loads(line)
-                kind = v["event_type"]
-                stream = "restriction" if kind.startswith("SECTION_58_") else "permit"
-                notices.append((stream, v["object_reference"],
-                               f'{v["event_reference"]}:{kind}', kind,
-                               instant(v["event_time"]), json.dumps(v["object_data"])))
-    return notices
-
-
 def _make_db(notices):
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
@@ -325,7 +131,7 @@ def _restrictions(db, cut):
     return observed
 
 
-def _format_row(r, cut, observed, old, booked, failed, recovery, changes):
+def _format_row(r, cut, observed):
     b = json.loads(r["body"])
     auth, work = r["auth"], r["work_state"]
     effective = auth
@@ -343,97 +149,20 @@ def _format_row(r, cut, observed, old, booked, failed, recovery, changes):
             b.get("town") or b.get("area_name"),b.get("work_category"),auth,effective,work,"yes" if matches else "no",
             *(";".join(m[i] for m in matches) for i in (2,3,0,1)),r["auth_cite"],r["work_cite"],";".join(alerts),
             display(r["lo"]),display(r["hi"]),display(r["started"]),display(r["ended"]),r["n"],r["total"],r["peer"],
-            display(r["overlap_lo"]),display(r["overlap_hi"]),r["approval"] if r["peer"] else "",r["peer_cite"],
-            old.get(r["ref"], ("",))[0], *booked.get(r["ref"], ("","","")),
-            *failed, *recovery.get(r["ref"], ("","","")), *changes.get(r["ref"], ("","")))
+            display(r["overlap_lo"]),display(r["overlap_hi"]),r["approval"] if r["peer"] else "",r["peer_cite"])
 
 
-def plan_yesterday(groups):
-    return partners_for(call for group in groups for call in best_calls(group, set()))
-
-
-def permit_pairs(partners):
-    return {(ref, values[0]) for ref, values in partners.items() if ref < values[0]}
-
-
-def revised_groups(snapshot, revised_history, affected, cut):
-    """Replace disputed histories together, collect eligible calls, then restore the pool."""
-    set_cutoff(revised_history, cut)
-    eligibility = revised_history.execute(POOL_QUERY, {"cut": cut}).fetchall()
-    snapshot.execute("SAVEPOINT dispute")
-    try:
-        snapshot.executemany("DELETE FROM pool WHERE ref=?", ((ref,) for ref in affected))
-        snapshot.executemany("INSERT INTO pool VALUES (?,?,?,?,?,?,?)", eligibility)
-        return list(appointment_groups(snapshot, cut))
-    finally:
-        snapshot.execute("ROLLBACK TO dispute")
-        snapshot.execute("RELEASE dispute")
-
-
-def run(data_dir, cutoff_str, output_path):
-    cut = instant(cutoff_str)
-    prior_cut = (datetime.fromisoformat(cut) - timedelta(days=1)).isoformat(timespec="microseconds")
-    notices = _build_notices(data_dir)
-    with closing(_make_db(notices)) as prior, closing(_make_db(notices)) as today:
-        prepare_pool(prior, prior_cut)
-        prepare_pool(today, cut)
-        old = plan_yesterday(appointment_groups(prior, prior_cut))
-        booked, failed, recovery, changes = resilient_roster(appointment_groups(today, cut), permit_pairs(old))
-        original = permit_pairs(booked)
-        observed = _restrictions(today, cut)
-        audits = {}
-        def reconsider(notices_to_remove):
-            affected = {ref for ref, _ in notices_to_remove}
-            history = []
-            for ref in affected:
-                for notice in today.execute("SELECT * FROM notices WHERE stream='permit' AND ref=?", (ref,)):
-                    if (ref, notice["cite"]) not in notices_to_remove:
-                        history.append(notice)
-            with closing(_make_db(history)) as revised:
-                yesterday = plan_yesterday(revised_groups(prior, revised, affected, prior_cut))
-                groups = revised_groups(today, revised, affected, cut)
-                current = resilient_roster(groups, permit_pairs(yesterday))[0]
-            return yesterday, current
-
-        def names(pairs):
-            return ";".join("/".join(pair) for pair in sorted(pairs))
-
-        # A control is needed for the second document in isolation as well.
-        singles = {}
-        def single(document):
-            if document not in singles:
-                singles[document] = reconsider({document})
-            return singles[document]
-
-        for ref, (_, approval, _) in booked.items():
-            first = ref, approval
-            amended_old, amended = single(first)
-            after = permit_pairs(amended)
-            candidates = []
-            for peer, (_, citation, _) in amended.items():
-                if peer in booked and booked[peer][1] == citation:
-                    continue
-                second = peer, citation
-                alone = permit_pairs(single(second)[1])
-                joint = reconsider({first, second})[1]
-                joint_pairs = permit_pairs(joint)
-                # Classify each call by its presence in the four complete rosters.
-                removed = {p for p in original if p in after and p in alone and p not in joint_pairs}
-                added = {p for p in joint_pairs if p not in original and p not in after and p not in alone}
-                rank = (-len(removed), len(joint_pairs), -len(added), peer)
-                fields = (peer, citation, *joint.get(ref, ("", "", "")), names(removed), names(added))
-                candidates.append((rank, fields))
-            escalation = min(candidates)[1] if candidates else ("",) * 7
-            audits[ref] = (amended_old.get(ref, ("",))[0], *amended.get(ref, ("", "", "")),
-                           names(original - after), names(after - original), *escalation)
-
-        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, "w", encoding="utf-8", newline="") as dest:
-            writer = csv.writer(dest)
-            writer.writerow(CSV_FIELDS)
-            count = 0
-            for row in today.execute(QUERY, {"cut": cut}):
-                main = _format_row(row, cut, observed, old, booked, failed, recovery, changes)
-                writer.writerow((*main, *audits.get(row["ref"], ("",) * 13)))
-                count += 1
-    return count
+def answer(envelopes, cutoff):
+    notices = []
+    for event in envelopes:
+        kind = event["event_type"]
+        stream = "restriction" if event["object_type"] == "SECTION_58" else "permit"
+        citation = f'{event["event_reference"]}:{kind}'
+        notices.append((stream, event["object_reference"], citation, kind,
+                        instant(event["event_time"]), json.dumps(event["object_data"])))
+    cut = instant(cutoff)
+    with closing(_make_db(notices)) as db:
+        set_cutoff(db, cut)
+        observed = _restrictions(db, cut)
+        return [["" if value is None else str(value) for value in _format_row(row, cut, observed)]
+                for row in db.execute(QUERY, {"cut": cut})]

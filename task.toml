@@ -1,12 +1,12 @@
 schema_version = "1.1"
 artifacts = [
-    '/app/reconcile.py',
+    '/app/migrate.sql',
     '/app/output/reconciliation.csv',
 ]
 
 [task]
 name = "terminal/software__roadworks-permit-reconciliation"
-description = "Reconstruct a Street Manager handover and choose a work-constrained roster that can recover from individual missed calls. Provide notice evidence, a replacement call sheet, and a records-dispute audit that follows a disputed approval to the replacement evidence and identifies changes caused only by a joint challenge."
+description = "Repair a partially imported PostgreSQL Street Manager register, preserve existing dispatch references and restore the historical handover function and its CSV export."
 keywords = []
 [[task.authors]]
 name = "Gustavo Kalemkarian"
@@ -17,15 +17,15 @@ source = "m1-rl-envs"
 environment_id = "terminal"
 task_id = "13181"
 category = "Software"
-subcategory = "Data Engineering"
+subcategory = "Databases"
 difficulty_explanation = """
-Cada agenda candidata contém várias chamadas cuja perda pode exigir mudar outras duplas. Ao escolher a agenda é preciso comparar o pior resultado de recuperação e, nos empates, os seguintes. A capacidade pertence à obra em todas as ruas, e a retenção de ontem se refere ao par de permissões. A perda mais crítica do plantão pode ocorrer em outra rua que a permissão da linha. O exercício de disputa de registros remove independentemente cada citação de aprovação reservada e recalcula ambos os plantões com as regras existentes, comparando as diferenças de pares entre a agenda original e a revisada.
+The same notice can arrive more than once. The migration must retain existing identity values and case references while restoring missing entities and full payloads under referential integrity. A late publication, a reversed start and the latest approved street can each affect different columns at the same cutoff.
 """
 solution_explanation = """
-A solução reconstitui os avisos nos dois cortes. A agenda de ontem usa quantidade e duração. Para a de hoje compara as agendas máximas por obra, avaliando a recuperação quando cada dupla fica indisponível. Ordena as avaliações da pior para a melhor antes de considerar retenção de ontem, duração e desempate por referência. Registra a recuperação geral e as chamadas a retirar e acrescentar para cada perda individual. Para cada permissão reservada, remove sua própria citação de aprovação e recalcula ambos os plantões reutilizando instantâneos em cache, comparando os pares originais com os revisados e anotando as diferenças. A partir das novas aprovações usadas seleciona a segunda contestação pelos efeitos exclusivos da retirada conjunta, reconstituindo os dois cortes em cada hipótese.
+The migration builds an authoritative set of notices, redirects flags to surviving IDs, removes stale rows and restores missing data before enforcing keys. A PostgreSQL function separates publication order, effective dates and approval identity to recover a same-street restriction screen and contact shortlist.
 """
 verification_explanation = """
-O verificador usa SQLite para reconstruir decisões e intervalos e uma busca independente sobre combinações de chamadas para calcular as respostas. Confere as 53 colunas do CSV entregue e das novas consultas. Os testes incluem ordens explícitas de remarcação, perda de duplas exatas, mudanças em cadeia, empates, grupos independentes, limites de tempo e auditoria de disputa de registros com resultados literais independentes para mesma dupla com evidência alterada, remarcação real, retirada antes de ontem mudando a linha de base, eventos duplicados e futuros, capacidade de obra entre ruas e linhas não reservadas com auditoria em branco. Casos entre ruas distinguem cada prioridade da segunda contestação e o uso de uma aprovação anterior da mesma permissão.
+In an isolated PostgreSQL instance the verifier applies submitted SQL as analyst and queries the result as reader. It checks complete records, stable IDs, case links, transaction rollback, rejected invalid writes, new deliveries and subsequent register inserts. A separate SQLite implementation calculates expected reports for five real cutoffs and synthetic cases and checks the CSV export.
 """
 author_name = "Gustavo Kalemkarian"
 author_email = "guka3276@expert.micro1.ai"
@@ -33,16 +33,20 @@ tags = []
 expert_time_estimate_hours = 8.0
 
 [verifier]
+network_mode = "allowlist"
+allowed_hosts = []
 timeout_sec = 3600.0
 environment_mode = "separate"
 user = "root"
 
 [agent]
+network_mode = "allowlist"
+allowed_hosts = []
 timeout_sec = 1800.0
 user = "analyst"
 
 [environment]
-build_timeout_sec = 600.0
+build_timeout_sec = 1200.0
 cpus = 2
 memory_mb = 4096
 storage_mb = 5120

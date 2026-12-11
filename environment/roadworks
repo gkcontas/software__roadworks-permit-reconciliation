@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/lib/postgresql/16/bin:$PATH
+if [ "$(id -u)" = 0 ]; then
+    exec runuser -u analyst -- "$0" "$@"
+fi
+export PGHOST=/home/analyst/socket PGDATABASE=roadworks PGUSER=analyst
+cluster=/home/analyst/register
+(
+    flock 9
+    if ! pg_ctl -D "$cluster" status >/dev/null; then
+        if ! pg_ctl -D "$cluster" -l /home/analyst/server.log -w -t 30 start 9>&- >&2; then
+            echo "ERROR: PostgreSQL cluster failed to start" >&2
+            tail -n 20 /home/analyst/server.log >&2
+            exit 1
+        fi
+    fi
+) 9>/home/analyst/launch.lock
+exec psql -X -v ON_ERROR_STOP=1 "$@"
